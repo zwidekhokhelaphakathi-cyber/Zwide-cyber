@@ -1,0 +1,56 @@
+// ============================================================================
+// Title: Entra ID Device Code Phishing & Post-Compromise Graph API Hunting
+// Author: Zwide-cyber
+// MITRE ATT&CK: T1528 (Steal Application Access Token), T1114.002 (Remote Email Collection)
+// Investigation Reference: soc-investigations/cloud-and-email/entra-id-device-code-phishing.md
+// Description: Detects successful Entra ID authentications via OAuth 2.0 Device Code
+//              flow from external IPs using unapproved client applications, followed by
+//              mailbox enumeration via Microsoft Graph API.
+// ============================================================================
+
+// --- QUERY 1: Detect Anomalous Device Code Authentication (T1528) ---
+let ApprovedDeviceCodeApps = dynamic([
+    "29d9ed98-a469-4536-ade2-f981bc1d605e" // Microsoft Authentication Broker (baseline example)
+]);
+
+SigninLogs
+| where TimeGenerated >= ago(1d)
+// Match the authentication protocol anomaly identified during triage
+| where AuthenticationProtocol =~ "deviceCode"
+// Filter for successful token issuance (ResultType 0 = Success)
+| where ResultType == "0"
+// Exclude internal/private corporate IP ranges
+| where not(ipv4_is_private(IPAddress))
+// Flag unrecognized third-party OAuth Client IDs (e.g., f2a9c817-3b4e-4d91-a7c0-8f1d2e3b5a6c)
+| where AppId !in (ApprovedDeviceCodeApps)
+| project
+    TimeGenerated,
+    UserPrincipalName,
+    IPAddress,
+    LocationDetails,
+    AppDisplayName,
+    AppId,
+    AuthenticationProtocol,
+    ClientAppUsed,
+    UserAgent,
+    CorrelationId
+| sort by TimeGenerated desc
+
+// --- QUERY 2: Post-Compromise Graph API Inbox Enumeration Hunt (T1114.002) ---
+// Run this query to check if a suspicious AppId or IP enumerated user mailboxes
+/*
+MicrosoftGraphActivityLogs
+| where TimeGenerated >= ago(1d)
+| where RequestMethod == "GET"
+| where RequestUri has_any ("/mailFolders/inbox/messages", "/me/messages")
+| where ResponseStatusCode == 200
+| project
+    TimeGenerated,
+    UserId,
+    IPAddress,
+    AppId,
+    RequestMethod,
+    RequestUri,
+    UserAgent
+| sort by TimeGenerated desc
+*/
