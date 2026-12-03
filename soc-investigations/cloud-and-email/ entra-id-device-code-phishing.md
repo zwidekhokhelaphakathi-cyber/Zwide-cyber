@@ -72,6 +72,15 @@ Once the victim entered the attacker-generated device code on a legitimate Micro
 * **Remove Rogue Application Grant:** Revoked OAuth permissions and deleted any enterprise application consent tied to Client ID `f2a9c817-3b4e-4d91-a7c0-8f1d2e3b5a6c`.
 * **Purge Phishing Emails:** Searched mail logs across the tenant for messages from `ms-teams-notify[.]io` and purged matching emails from recipient mailboxes.
 * **Account Hygiene Audit:** Performed a precautionary password reset and audited Kate's mailbox for malicious inbox forwarding rules or persistence mechanisms.
+---
+
+## 6. Detection Engineering (Microsoft Sentinel KQL)
+
+To proactively detect future OAuth 2.0 Device Code phishing attempts and post-compromise Graph API mailbox enumeration, a custom KQL detection rule has been developed for this scenario:
+
+* **Detection Rule:** [`detect-entra-device-code-phishing.kql`](./sentinel-kql/detect-entra-device-code-phishing.kql)
+* **Log Sources:** `SigninLogs` (`AuthenticationProtocol == "deviceCode"`), `MicrosoftGraphActivityLogs`
+
 
 ### Long-Term Hardening
 * **Block Device Code Flow:** Configure an Entra ID Conditional Access policy blocking the **Device code flow** authentication flow for all users except explicitly excluded, managed conference room/IoT devices.
